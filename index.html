@@ -1,0 +1,1337 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>MediaVault Cloud</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', '"Cairo"', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      font-family: 'Plus Jakarta Sans', 'Cairo', sans-serif;
+      transition: background-color 0.3s ease, color 0.3s ease;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .glass-card {
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+    }
+    .folder-card {
+      transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .folder-card:hover {
+      transform: translateY(-2px);
+    }
+    @keyframes pulse-ring {
+      0% { transform: scale(0.8); opacity: 0.9; }
+      50% { transform: scale(1.25); opacity: 0.2; }
+      100% { transform: scale(0.8); opacity: 0.9; }
+    }
+    @keyframes float-icon {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      50% { transform: translateY(-8px) rotate(3deg); }
+    }
+    @keyframes shimmer-bar {
+      0% { background-position: -200% 0; }
+      100% { background-position: 200% 0; }
+    }
+    .loader-ring-1 {
+      animation: pulse-ring 2s infinite cubic-bezier(0.4, 0, 0.6, 1);
+    }
+    .loader-ring-2 {
+      animation: pulse-ring 2s infinite cubic-bezier(0.4, 0, 0.6, 1) 0.6s;
+    }
+    .loader-icon-float {
+      animation: float-icon 3s ease-in-out infinite;
+    }
+    .shimmer-effect {
+      background: linear-gradient(90deg, rgba(99,102,241,0.1) 0%, rgba(168,85,247,0.3) 50%, rgba(99,102,241,0.1) 100%);
+      background-size: 200% 100%;
+      animation: shimmer-bar 2s infinite linear;
+    }
+    ::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.4);
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen selection:bg-indigo-500 selection:text-white pb-10">
+
+  <!-- ================= GLOBAL LOADER ================= -->
+  <div id="global-loader" class="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-slate-950/85 backdrop-blur-xl transition-all duration-500">
+    <div class="relative flex items-center justify-center mb-6">
+      <div class="w-28 h-28 sm:w-32 sm:h-32 rounded-full bg-indigo-500/20 loader-ring-1 absolute"></div>
+      <div class="w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-purple-500/30 loader-ring-2 absolute"></div>
+      <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-3xl bg-gradient-to-tr from-indigo-600 via-violet-600 to-pink-600 flex items-center justify-center text-white text-2xl sm:text-3xl shadow-2xl shadow-indigo-500/50 loader-icon-float relative z-10 border border-white/20">
+        <i class="fa-solid fa-cloud-arrow-up"></i>
+      </div>
+    </div>
+    <div class="text-center px-4">
+      <h3 id="loader-text" class="text-base sm:text-lg font-extrabold text-white tracking-wide mb-1.5">MediaVault Cloud</h3>
+      <div class="flex items-center justify-center gap-1.5 text-indigo-400 text-xs font-semibold">
+        <span class="w-2 h-2 rounded-full bg-indigo-500 animate-bounce"></span>
+        <span class="w-2 h-2 rounded-full bg-purple-500 animate-bounce [animation-delay:0.2s]"></span>
+        <span class="w-2 h-2 rounded-full bg-pink-500 animate-bounce [animation-delay:0.4s]"></span>
+        <span id="loader-subtext" class="ml-1 text-slate-300">Loading your vault securely...</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast-container" class="fixed bottom-4 right-4 left-4 sm:left-auto z-[90] flex flex-col gap-2 max-w-sm w-full sm:px-4 pointer-events-none mx-auto sm:mx-0"></div>
+
+  <!-- ================= AUTH SCREEN ================= -->
+  <div id="auth-screen" class="hidden min-h-screen flex items-center justify-center p-4 relative overflow-hidden">
+    <div class="absolute -top-32 -left-32 w-72 sm:w-96 h-72 sm:h-96 bg-indigo-500/20 rounded-full blur-3xl pointer-events-none"></div>
+    <div class="absolute -bottom-32 -right-32 w-72 sm:w-96 h-72 sm:h-96 bg-purple-500/20 rounded-full blur-3xl pointer-events-none"></div>
+
+    <div class="fixed top-4 right-4 flex items-center gap-2 z-20">
+      <button onclick="toggleTheme()" class="w-10 h-10 rounded-xl bg-white/80 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 flex items-center justify-center shadow-sm active:scale-95 transition">
+        <i class="fa-solid fa-moon dark:hidden text-slate-700"></i>
+        <i class="fa-solid fa-sun hidden dark:inline text-amber-400"></i>
+      </button>
+      <button onclick="toggleLanguage()" class="px-3.5 h-10 rounded-xl bg-white/80 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs font-bold shadow-sm active:scale-95 transition">
+        <span id="auth-lang-label">العربية</span>
+      </button>
+    </div>
+
+    <div class="w-full max-w-md bg-white/90 dark:bg-slate-900/90 glass-card border border-slate-200/80 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-2xl relative z-10">
+      <div class="flex flex-col items-center text-center mb-6 sm:mb-8">
+        <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-tr from-indigo-600 to-violet-600 flex items-center justify-center text-white text-2xl sm:text-3xl shadow-lg shadow-indigo-500/30 mb-3 sm:mb-4">
+          <i class="fa-solid fa-photo-film"></i>
+        </div>
+        <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight">MediaVault Cloud</h1>
+        <p data-i18n="auth_subtitle" class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">Secure storage for your videos & audio files</p>
+      </div>
+
+      <div class="grid grid-cols-2 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl mb-6">
+        <button id="tab-login" onclick="switchAuthMode('login')" data-i18n="login" class="py-2.5 text-xs sm:text-sm font-bold rounded-lg bg-white dark:bg-slate-700 shadow-sm transition">Sign In</button>
+        <button id="tab-register" onclick="switchAuthMode('register')" data-i18n="register" class="py-2.5 text-xs sm:text-sm font-bold rounded-lg text-slate-500 dark:text-slate-400 transition">Create Account</button>
+      </div>
+
+      <form id="auth-form" onsubmit="handleAuthSubmit(event)" class="space-y-4">
+        <div>
+          <label data-i18n="email" class="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Email Address</label>
+          <div class="relative">
+            <i class="fa-regular fa-envelope absolute top-3.5 left-3.5 rtl:left-auto rtl:right-3.5 text-slate-400"></i>
+            <input id="auth-email" type="email" required placeholder="name@example.com" class="w-full pl-10 pr-4 rtl:pl-4 rtl:pr-10 py-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm" />
+          </div>
+        </div>
+
+        <div>
+          <label data-i18n="password" class="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Password</label>
+          <div class="relative">
+            <i class="fa-solid fa-lock absolute top-3.5 left-3.5 rtl:left-auto rtl:right-3.5 text-slate-400"></i>
+            <input id="auth-password" type="password" required minlength="6" placeholder="••••••••" class="w-full pl-10 pr-4 rtl:pl-4 rtl:pr-10 py-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm" />
+          </div>
+        </div>
+
+        <button type="submit" id="auth-submit-btn" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white font-bold text-sm shadow-lg shadow-indigo-500/25 active:scale-[0.98] transition flex items-center justify-center gap-2 mt-2">
+          <span id="auth-btn-text" data-i18n="login">Sign In</span>
+          <i class="fa-solid fa-arrow-right rtl:rotate-180"></i>
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= PIN LOCK SCREEN ================= -->
+  <div id="pin-screen" class="hidden fixed inset-0 z-50 bg-slate-900/95 backdrop-blur-xl flex items-center justify-center p-4">
+    <div class="w-full max-w-xs bg-slate-800 border border-slate-700 rounded-3xl p-6 sm:p-7 text-center text-white shadow-2xl">
+      <div class="w-14 h-14 rounded-2xl bg-indigo-500/20 text-indigo-400 flex items-center justify-center text-2xl mx-auto mb-4">
+        <i class="fa-solid fa-shield-halved"></i>
+      </div>
+      <h2 data-i18n="enter_pin" class="text-lg sm:text-xl font-bold">Enter Account PIN</h2>
+      <p data-i18n="pin_desc" class="text-xs text-slate-400 mt-1 mb-6">Enter your 4-digit security code to unlock</p>
+      
+      <input id="pin-verify-input" type="password" maxlength="4" inputmode="numeric" placeholder="••••" class="w-full text-center tracking-[1em] text-2xl font-extrabold py-3 rounded-xl bg-slate-900 border border-slate-700 focus:outline-none focus:border-indigo-500 mb-4 text-white" />
+      
+      <button onclick="verifyPinCode()" data-i18n="unlock" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 font-bold text-sm active:scale-[0.98] transition">Unlock</button>
+      <button onclick="logoutUser()" data-i18n="logout" class="mt-4 text-xs text-slate-400 hover:text-white underline">Sign out</button>
+    </div>
+  </div>
+
+  <!-- ================= MAIN APP DASHBOARD ================= -->
+  <div id="app-screen" class="hidden min-h-screen flex flex-col">
+    <header class="sticky top-0 z-30 bg-white/80 dark:bg-slate-900/80 glass-card border-b border-slate-200 dark:border-slate-800">
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+        <div class="flex items-center gap-3 cursor-pointer" onclick="goHome()">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 to-violet-600 flex items-center justify-center text-white text-lg shadow-md">
+            <i class="fa-solid fa-photo-film"></i>
+          </div>
+          <div>
+            <span class="font-extrabold text-base sm:text-lg tracking-tight block leading-none">MediaVault</span>
+            <span id="user-email-badge" class="text-[11px] text-slate-500 dark:text-slate-400 truncate max-w-[130px] sm:max-w-[220px] block mt-0.5">user@mail.com</span>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button onclick="openSettingsModal()" class="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-sm font-bold transition active:scale-95">
+            <i class="fa-solid fa-gear text-indigo-600 dark:text-indigo-400"></i>
+            <span data-i18n="settings" class="hidden sm:inline">Settings</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-5 sm:py-6">
+
+      <!-- Storage Bar Card -->
+      <section class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-4 sm:p-6 shadow-sm mb-5 sm:mb-6">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+              <i class="fa-solid fa-hard-drive"></i>
+            </div>
+            <div>
+              <h2 data-i18n="storage_title" class="text-xs sm:text-sm font-bold">Cloud Media Capacity</h2>
+              <p data-i18n="storage_sub" class="text-[11px] text-slate-500 dark:text-slate-400">Video & Audio items limit</p>
+            </div>
+          </div>
+          <div class="text-right rtl:text-left">
+            <span id="storage-count-text" class="text-base sm:text-lg font-extrabold text-indigo-600 dark:text-indigo-400">0</span>
+            <span class="text-xs font-bold text-slate-400">/ 2000</span>
+          </div>
+        </div>
+
+        <div class="w-full h-3 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden p-0.5">
+          <div id="storage-progress-bar" class="h-full rounded-full bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 transition-all duration-500" style="width: 0%"></div>
+        </div>
+      </section>
+
+      <!-- ================= VIEW 1: DASHBOARD ================= -->
+      <div id="dashboard-view">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 mb-5 sm:mb-6">
+          <div class="flex items-center gap-2 bg-slate-200/70 dark:bg-slate-800/80 p-1 rounded-2xl w-full sm:w-fit overflow-x-auto">
+            <button id="nav-folders-btn" onclick="switchDashboardTab('folders')" class="flex-1 sm:flex-none px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-white dark:bg-slate-700 shadow-sm transition flex items-center justify-center gap-2">
+              <i class="fa-solid fa-folder text-indigo-500"></i>
+              <span data-i18n="my_folders">My Folders</span>
+              <span id="folders-badge" class="text-[11px] bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-full">0</span>
+            </button>
+            <button id="nav-favorites-btn" onclick="switchDashboardTab('favorites')" class="flex-1 sm:flex-none px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-slate-600 dark:text-slate-400 transition flex items-center justify-center gap-2">
+              <i class="fa-solid fa-star text-amber-400"></i>
+              <span data-i18n="favorites">Favorites</span>
+              <span id="favorites-badge" class="text-[11px] bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-full">0</span>
+            </button>
+          </div>
+
+          <button onclick="openFolderModal()" class="w-full sm:w-auto px-5 py-3 rounded-2xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white font-bold text-sm shadow-lg shadow-indigo-500/25 active:scale-[0.98] transition flex items-center justify-center gap-2">
+            <i class="fa-solid fa-folder-plus"></i>
+            <span data-i18n="create_folder">Create Folder</span>
+          </button>
+        </div>
+
+        <!-- FOLDERS TAB -->
+        <div id="folders-tab-content">
+          <div class="flex items-center justify-between gap-2 sm:gap-3 mb-4 sm:mb-5">
+            <div class="relative flex-1">
+              <i class="fa-solid fa-magnifying-glass absolute top-3.5 left-3.5 rtl:left-auto rtl:right-3.5 text-slate-400 text-xs sm:text-sm"></i>
+              <input id="folder-search-input" oninput="renderFolders()" type="text" data-i18n-placeholder="search_folders" placeholder="Search folders..." class="w-full pl-9 pr-3 sm:pl-10 sm:pr-4 rtl:pl-3 rtl:pr-9 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <div class="flex items-center gap-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-1 rounded-xl shrink-0">
+              <button onclick="setFolderLayout('grid')" id="layout-grid-btn" class="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-indigo-50 dark:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 flex items-center justify-center transition">
+                <i class="fa-solid fa-grip text-xs"></i>
+              </button>
+              <button onclick="setFolderLayout('list')" id="layout-list-btn" class="w-8 h-8 sm:w-9 sm:h-9 rounded-lg text-slate-400 hover:text-slate-600 flex items-center justify-center transition">
+                <i class="fa-solid fa-list text-xs"></i>
+              </button>
+            </div>
+          </div>
+
+          <div id="folders-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4"></div>
+
+          <div id="empty-folders-state" class="hidden text-center py-12 sm:py-16 bg-white dark:bg-slate-900 border border-dashed border-slate-300 dark:border-slate-700 rounded-3xl">
+            <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center text-xl sm:text-2xl mx-auto mb-3">
+              <i class="fa-regular fa-folder-open"></i>
+            </div>
+            <h3 data-i18n="no_folders" class="font-bold text-sm sm:text-base">No folders yet</h3>
+            <p data-i18n="no_folders_desc" class="text-xs text-slate-500 dark:text-slate-400 mt-1 px-4">Click "Create Folder" to organize your videos & audio</p>
+          </div>
+        </div>
+
+        <!-- FAVORITES TAB -->
+        <div id="favorites-tab-content" class="hidden">
+          <div id="favorites-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+          <div id="empty-favorites-state" class="hidden text-center py-12 sm:py-16 bg-white dark:bg-slate-900 border border-dashed border-slate-300 dark:border-slate-700 rounded-3xl">
+            <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-amber-50 dark:bg-amber-500/10 text-amber-400 flex items-center justify-center text-xl sm:text-2xl mx-auto mb-3">
+              <i class="fa-regular fa-star"></i>
+            </div>
+            <h3 data-i18n="no_favorites" class="font-bold text-sm sm:text-base">No favorite media yet</h3>
+            <p data-i18n="no_favorites_desc" class="text-xs text-slate-500 dark:text-slate-400 mt-1 px-4">Star any video or audio inside your folders to find it quickly here</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- ================= VIEW 2: INSIDE FOLDER ================= -->
+      <div id="folder-detail-view" class="hidden">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-4 sm:p-5 mb-5 sm:mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div class="flex items-center gap-3 min-w-0">
+            <button onclick="goHome()" class="w-10 h-10 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 flex items-center justify-center transition shrink-0">
+              <i class="fa-solid fa-arrow-left rtl:rotate-180"></i>
+            </button>
+            <div id="active-folder-icon" class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl flex items-center justify-center text-white text-lg sm:text-xl shadow-md shrink-0">
+              <i class="fa-solid fa-folder"></i>
+            </div>
+            <div class="min-w-0">
+              <h2 id="active-folder-title" class="text-base sm:text-xl font-extrabold truncate">Folder Name</h2>
+              <p id="active-folder-count" class="text-xs text-slate-500 dark:text-slate-400">0 files</p>
+            </div>
+          </div>
+
+          <div class="shrink-0">
+            <input type="file" id="media-file-input" accept="video/*,audio/*" multiple class="hidden" onchange="handleFileUpload(event)" />
+            <button onclick="document.getElementById('media-file-input').click()" class="w-full sm:w-auto px-5 py-3 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white font-bold text-xs sm:text-sm shadow-lg shadow-emerald-500/25 active:scale-[0.98] transition flex items-center justify-center gap-2">
+              <i class="fa-solid fa-cloud-arrow-up"></i>
+              <span data-i18n="upload_media">Upload Video / Audio</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 mb-4 sm:mb-5">
+          <div class="relative flex-1">
+            <i class="fa-solid fa-magnifying-glass absolute top-3.5 left-3.5 rtl:left-auto rtl:right-3.5 text-slate-400 text-xs sm:text-sm"></i>
+            <input id="media-search-input" oninput="renderFolderMedia()" type="text" data-i18n-placeholder="search_media" placeholder="Search videos or audio..." class="w-full pl-9 pr-3 sm:pl-10 sm:pr-4 rtl:pl-3 rtl:pr-9 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+
+          <div class="flex items-center gap-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-1 rounded-xl">
+            <button onclick="setMediaFilter('all')" id="filter-all" data-i18n="all" class="flex-1 sm:flex-none px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white transition text-center">All</button>
+            <button onclick="setMediaFilter('video')" id="filter-video" data-i18n="videos" class="flex-1 sm:flex-none px-3 py-1.5 rounded-lg text-xs font-bold text-slate-500 dark:text-slate-400 transition text-center">Videos</button>
+            <button onclick="setMediaFilter('audio')" id="filter-audio" data-i18n="audios" class="flex-1 sm:flex-none px-3 py-1.5 rounded-lg text-xs font-bold text-slate-500 dark:text-slate-400 transition text-center">Audio</button>
+          </div>
+        </div>
+
+        <div id="upload-progress-card" class="hidden mb-5 bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800 rounded-2xl p-4">
+          <div class="flex items-center justify-between text-xs font-bold text-indigo-700 dark:text-indigo-300 mb-2">
+            <span id="upload-status-label" class="flex items-center gap-2 truncate">
+              <i class="fa-solid fa-spinner fa-spin"></i> Uploading file...
+            </span>
+            <span id="upload-percent-label" class="shrink-0 ml-2">0%</span>
+          </div>
+          <div class="w-full h-2.5 bg-indigo-200 dark:bg-indigo-900 rounded-full overflow-hidden p-0.5">
+            <div id="upload-progress-fill" class="h-full rounded-full bg-gradient-to-r from-indigo-500 to-purple-500 transition-all duration-200 shimmer-effect" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <div id="media-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5"></div>
+
+        <div id="empty-media-state" class="hidden text-center py-12 sm:py-16 bg-white dark:bg-slate-900 border border-dashed border-slate-300 dark:border-slate-700 rounded-3xl">
+          <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center text-xl sm:text-2xl mx-auto mb-3">
+            <i class="fa-solid fa-film"></i>
+          </div>
+          <h3 data-i18n="no_media" class="font-bold text-sm sm:text-base">This folder is empty</h3>
+          <p data-i18n="no_media_desc" class="text-xs text-slate-500 dark:text-slate-400 mt-1 px-4">Upload MP4, WebM, MP3, or WAV files (Images are blocked)</p>
+        </div>
+      </div>
+
+    </main>
+  </div>
+
+  <!-- ================= MODAL: CREATE / EDIT FOLDER ================= -->
+  <div id="folder-modal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-t-3xl sm:rounded-3xl p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-5">
+        <h3 id="folder-modal-title" data-i18n="create_folder" class="text-base sm:text-lg font-extrabold">Create Folder</h3>
+        <button onclick="closeFolderModal()" class="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-500 hover:text-slate-800">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <form onsubmit="saveFolder(event)" class="space-y-4 sm:space-y-5">
+        <input type="hidden" id="edit-folder-id" value="" />
+        <div>
+          <label data-i18n="folder_name" class="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">Folder Name</label>
+          <input id="folder-name-input" type="text" required maxlength="40" placeholder="e.g. Music, Tutorials, Movies..." class="w-full px-4 py-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm font-semibold" />
+        </div>
+
+        <div>
+          <label data-i18n="folder_color" class="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">Choose Folder Color</label>
+          <div id="color-picker-grid" class="grid grid-cols-8 gap-2"></div>
+        </div>
+
+        <div class="flex items-center gap-3 pt-2">
+          <button type="button" onclick="closeFolderModal()" data-i18n="cancel" class="flex-1 py-3 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold text-xs sm:text-sm hover:bg-slate-200 dark:hover:bg-slate-700 transition">Cancel</button>
+          <button type="submit" data-i18n="save" class="flex-1 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs sm:text-sm shadow-lg shadow-indigo-500/25 active:scale-[0.98] transition">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: RENAME MEDIA ================= -->
+  <div id="rename-modal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-2xl">
+      <h3 data-i18n="rename_file" class="text-base sm:text-lg font-extrabold mb-4">Rename File</h3>
+      <input type="hidden" id="rename-media-id" />
+      <input id="rename-media-input" type="text" class="w-full px-4 py-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm font-semibold mb-4" />
+      <div class="flex items-center gap-3">
+        <button onclick="document.getElementById('rename-modal').classList.add('hidden')" data-i18n="cancel" class="flex-1 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold text-xs sm:text-sm">Cancel</button>
+        <button onclick="confirmRenameMedia()" data-i18n="save" class="flex-1 py-2.5 rounded-xl bg-indigo-600 text-white font-bold text-xs sm:text-sm">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: SETTINGS (WITH CURRENT PASSWORD CHECK) ================= -->
+  <div id="settings-modal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto">
+    <div class="w-full max-w-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-t-3xl sm:rounded-3xl p-5 sm:p-6 shadow-2xl my-auto max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-800 mb-5">
+        <div class="flex items-center gap-2.5">
+          <i class="fa-solid fa-sliders text-indigo-600 text-lg"></i>
+          <h3 data-i18n="settings" class="text-base sm:text-lg font-extrabold">Settings</h3>
+        </div>
+        <button onclick="closeSettingsModal()" class="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-500">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="space-y-4 sm:space-y-5">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70 flex items-center justify-between">
+            <span data-i18n="dark_mode" class="text-xs sm:text-sm font-bold">Dark Mode</span>
+            <button onclick="toggleTheme()" class="px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-bold active:scale-95">
+              <i class="fa-solid fa-circle-half-stroke mr-1"></i> <span data-i18n="switch">Switch</span>
+            </button>
+          </div>
+
+          <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70 flex items-center justify-between">
+            <span data-i18n="language" class="text-xs sm:text-sm font-bold">Language</span>
+            <button onclick="toggleLanguage()" class="px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-bold active:scale-95">
+              <span id="settings-lang-btn">العربية</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70">
+          <div class="flex items-center justify-between mb-2">
+            <span data-i18n="pin_security" class="text-xs sm:text-sm font-bold flex items-center gap-2">
+              <i class="fa-solid fa-key text-amber-500"></i> Account PIN Code (4 Digits)
+            </span>
+            <span id="pin-status-badge" class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-slate-200 dark:bg-slate-700">Off</span>
+          </div>
+          <div class="flex gap-2 mt-2">
+            <input id="new-pin-input" type="password" maxlength="4" inputmode="numeric" placeholder="1234" class="flex-1 px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-bold tracking-widest" />
+            <button onclick="saveAccountPin()" data-i18n="set_pin" class="px-3 sm:px-4 py-2 rounded-xl bg-slate-900 dark:bg-indigo-600 text-white text-xs font-bold active:scale-95">Set PIN</button>
+            <button onclick="removeAccountPin()" data-i18n="remove" class="px-3 py-2 rounded-xl bg-rose-100 dark:bg-rose-500/20 text-rose-600 dark:text-rose-400 text-xs font-bold active:scale-95">Remove</button>
+          </div>
+        </div>
+
+        <!-- Change Password (Requires Current Password First) -->
+        <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70 space-y-3">
+          <span data-i18n="change_password" class="text-xs sm:text-sm font-bold flex items-center gap-2">
+            <i class="fa-solid fa-lock text-indigo-500"></i> Change Account Password
+          </span>
+          <div class="space-y-2">
+            <input id="current-password-input" type="password" placeholder="Current password (Required)" class="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm" />
+            <input id="new-password-input" type="password" minlength="6" placeholder="New password (min 6 chars)" class="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm" />
+            <button onclick="changeUserPasswordWithOld()" data-i18n="update" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-bold active:scale-[0.98] transition">Update Password</button>
+          </div>
+        </div>
+
+        <div class="p-4 rounded-2xl bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/60">
+          <h4 data-i18n="reset_app" class="text-xs sm:text-sm font-extrabold text-rose-600 dark:text-rose-400 flex items-center gap-2">
+            <i class="fa-solid fa-triangle-exclamation"></i> Reset App (Delete All Data)
+          </h4>
+          <p data-i18n="reset_desc" class="text-[11px] sm:text-xs text-rose-600/80 dark:text-rose-300/80 mt-1 mb-3">
+            This will permanently delete all your folders, videos, and audio files. Enter your account password to confirm.
+          </p>
+          <div class="flex gap-2">
+            <input id="reset-confirm-password" type="password" placeholder="Account password..." class="flex-1 px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-rose-300 dark:border-rose-800 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-rose-500" />
+            <button onclick="resetAppWithPassword()" data-i18n="reset_btn" class="px-3.5 sm:px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold active:scale-95 transition">Reset</button>
+          </div>
+        </div>
+
+        <button onclick="logoutUser()" class="w-full py-3 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs sm:text-sm font-bold transition flex items-center justify-center gap-2">
+          <i class="fa-solid fa-right-from-bracket"></i>
+          <span data-i18n="logout">Sign Out</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= FIREBASE & APP LOGIC ================= -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { 
+      getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, 
+      onAuthStateChanged, signOut, updatePassword, EmailAuthProvider, reauthenticateWithCredential 
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import { 
+      getFirestore, collection, doc, addDoc, setDoc, getDoc, getDocs, updateDoc, deleteDoc, query, where 
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+    import { 
+      getStorage, ref, uploadBytesResumable, getDownloadURL, deleteObject 
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyC1kksf2PRWmWJF1wRE2uUyaQEP3cejBB0",
+      authDomain: "creat-9d0a6.firebaseapp.com",
+      databaseURL: "https://creat-9d0a6-default-rtdb.firebaseio.com",
+      projectId: "creat-9d0a6",
+      storageBucket: "creat-9d0a6.firebasestorage.app",
+      messagingSenderId: "306525640199",
+      appId: "1:306525640199:web:092781c422619fb7063ca2",
+      measurementId: "G-YD1B2CZF1Q"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+    const storage = getStorage(app);
+
+    const FOLDER_COLORS = [
+      '#6366f1', '#8b5cf6', '#ec4899', '#f43f5e',
+      '#ef4444', '#f97316', '#f59e0b', '#eab308',
+      '#84cc16', '#22c55e', '#10b981', '#14b8a6',
+      '#06b6d4', '#0ea5e9', '#3b82f6', '#64748b'
+    ];
+
+    let currentUser = null;
+    let authMode = 'login';
+    let currentLang = localStorage.getItem('mv_lang') || 'en';
+    let foldersList = [];
+    let mediaList = [];
+    let activeFolderId = null;
+    let folderLayout = 'grid';
+    let mediaFilter = 'all';
+    let selectedFolderColor = FOLDER_COLORS[0];
+    let userPin = null;
+    let isPinVerified = false;
+
+    const i18n = {
+      en: {
+        auth_subtitle: "Secure storage for your videos & audio files",
+        login: "Sign In",
+        register: "Create Account",
+        email: "Email Address",
+        password: "Password",
+        enter_pin: "Enter Account PIN",
+        pin_desc: "Enter your 4-digit security code to unlock",
+        unlock: "Unlock",
+        logout: "Sign Out",
+        settings: "Settings",
+        storage_title: "Cloud Media Capacity",
+        storage_sub: "Video & Audio items limit",
+        my_folders: "My Folders",
+        favorites: "Favorites",
+        create_folder: "Create Folder",
+        edit_folder: "Edit Folder",
+        search_folders: "Search folders...",
+        no_folders: "No folders yet",
+        no_folders_desc: "Click 'Create Folder' to organize your videos & audio",
+        no_favorites: "No favorite media yet",
+        no_favorites_desc: "Star any video or audio inside your folders to find it quickly here",
+        upload_media: "Upload Video / Audio",
+        search_media: "Search videos or audio...",
+        all: "All",
+        videos: "Videos",
+        audios: "Audio",
+        no_media: "This folder is empty",
+        no_media_desc: "Upload MP4, WebM, MP3, or WAV files (Images are blocked)",
+        folder_name: "Folder Name",
+        folder_color: "Choose Folder Color",
+        cancel: "Cancel",
+        save: "Save",
+        rename_file: "Rename File",
+        dark_mode: "Dark Mode",
+        switch: "Switch",
+        language: "Language",
+        pin_security: "Account PIN Code (4 Digits)",
+        set_pin: "Set PIN",
+        remove: "Remove",
+        change_password: "Change Account Password",
+        update: "Update",
+        reset_app: "Reset App (Delete All Data)",
+        reset_desc: "This will permanently delete all your folders, videos, and audio files. Enter your account password to confirm.",
+        reset_btn: "Reset App",
+        files_count: "files"
+      },
+      ar: {
+        auth_subtitle: "مساحة سحابية آمنة لتخزين الفيديوهات والملفات الصوتية",
+        login: "تسجيل الدخول",
+        register: "إنشاء حساب",
+        email: "البريد الإلكتروني",
+        password: "كلمة المرور",
+        enter_pin: "أدخل رمز الحماية PIN",
+        pin_desc: "أدخل الرمز المكون من 4 أرقام لفتح الحساب",
+        unlock: "فتح الحساب",
+        logout: "تسجيل الخروج",
+        settings: "الإعدادات",
+        storage_title: "سعة التخزين السحابية",
+        storage_sub: "الحد الأقصى للفيديوهات والصوتيات",
+        my_folders: "مجلداتي",
+        favorites: "المفضلة",
+        create_folder: "إنشاء مجلد",
+        edit_folder: "تعديل المجلد",
+        search_folders: "ابحث في المجلدات...",
+        no_folders: "لا توجد مجلدات بعد",
+        no_folders_desc: "اضغط على 'إنشاء مجلد' لتنظيم الفيديوهات والصوتيات",
+        no_favorites: "لا توجد ملفات مفضلة بعد",
+        no_favorites_desc: "اضغط على النجمة بجانب أي فيديو أو صوت لإضافته هنا",
+        upload_media: "رفع فيديو / صوت",
+        search_media: "ابحث في الملفات...",
+        all: "الكل",
+        videos: "فيديو",
+        audios: "صوتيات",
+        no_media: "هذا المجلد فارغ",
+        no_media_desc: "يمكنك رفع ملفات الفيديو والصوت فقط (الصور غير مسموحة)",
+        folder_name: "اسم المجلد",
+        folder_color: "اختر لون المجلد",
+        cancel: "إلغاء",
+        save: "حفظ",
+        rename_file: "إعادة تسمية الملف",
+        dark_mode: "الوضع الليلي",
+        switch: "تبديل",
+        language: "اللغة",
+        pin_security: "رمز حماية الحساب (4 أرقام)",
+        set_pin: "تعيين الرمز",
+        remove: "إزالة",
+        change_password: "تغيير كلمة مرور الحساب",
+        update: "تحديث",
+        reset_app: "إعادة ضبط التطبيق (حذف الكل)",
+        reset_desc: "سيتم حذف جميع المجلدات والفيديوهات والصوتيات نهائياً. أدخل كلمة مرور الحساب للتأكيد.",
+        reset_btn: "حذف الكل",
+        files_count: "ملفات"
+      }
+    };
+
+    window.showLoader = (msg = "Loading...") => {
+      document.getElementById('loader-subtext').textContent = msg;
+      document.getElementById('global-loader').classList.remove('opacity-0', 'pointer-events-none');
+    };
+    window.hideLoader = () => {
+      const loader = document.getElementById('global-loader');
+      loader.classList.add('opacity-0', 'pointer-events-none');
+    };
+
+    window.showToast = (message, type = 'success') => {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const colors = type === 'error' 
+        ? 'bg-rose-600 text-white' 
+        : type === 'warning' 
+        ? 'bg-amber-500 text-white' 
+        : 'bg-slate-900 dark:bg-indigo-600 text-white';
+      toast.className = `${colors} px-4 py-3 rounded-2xl shadow-xl text-xs font-bold flex items-center gap-2.5 pointer-events-auto transform transition-all duration-300`;
+      const icon = type === 'error' ? 'fa-circle-xmark' : type === 'warning' ? 'fa-triangle-exclamation' : 'fa-circle-check';
+      toast.innerHTML = `<i class="fa-solid ${icon} text-base shrink-0"></i><span>${message}</span>`;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        setTimeout(() => toast.remove(), 300);
+      }, 3500);
+    };
+
+    function initAppearance() {
+      if (localStorage.getItem('mv_theme') === 'dark') {
+        document.documentElement.classList.add('dark');
+      }
+      applyLanguage(currentLang);
+      renderColorPicker();
+    }
+
+    window.toggleTheme = () => {
+      const isDark = document.documentElement.classList.toggle('dark');
+      localStorage.setItem('mv_theme', isDark ? 'dark' : 'light');
+    };
+
+    window.toggleLanguage = () => {
+      currentLang = currentLang === 'en' ? 'ar' : 'en';
+      localStorage.setItem('mv_lang', currentLang);
+      applyLanguage(currentLang);
+      renderFolders();
+      if (activeFolderId) renderFolderMedia();
+      renderFavorites();
+    };
+
+    function applyLanguage(lang) {
+      document.documentElement.lang = lang;
+      document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+      document.getElementById('auth-lang-label').textContent = lang === 'en' ? 'العربية' : 'English';
+      document.getElementById('settings-lang-btn').textContent = lang === 'en' ? 'العربية' : 'English';
+
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const key = el.getAttribute('data-i18n');
+        if (i18n[lang][key]) el.textContent = i18n[lang][key];
+      });
+      document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+        const key = el.getAttribute('data-i18n-placeholder');
+        if (i18n[lang][key]) el.placeholder = i18n[lang][key];
+      });
+    }
+
+    window.switchAuthMode = (mode) => {
+      authMode = mode;
+      const loginTab = document.getElementById('tab-login');
+      const regTab = document.getElementById('tab-register');
+      const btnText = document.getElementById('auth-btn-text');
+
+      if (mode === 'login') {
+        loginTab.className = "py-2.5 text-xs sm:text-sm font-bold rounded-lg bg-white dark:bg-slate-700 shadow-sm transition";
+        regTab.className = "py-2.5 text-xs sm:text-sm font-bold rounded-lg text-slate-500 dark:text-slate-400 transition";
+        btnText.textContent = i18n[currentLang].login;
+      } else {
+        regTab.className = "py-2.5 text-xs sm:text-sm font-bold rounded-lg bg-white dark:bg-slate-700 shadow-sm transition";
+        loginTab.className = "py-2.5 text-xs sm:text-sm font-bold rounded-lg text-slate-500 dark:text-slate-400 transition";
+        btnText.textContent = i18n[currentLang].register;
+      }
+    };
+
+    window.handleAuthSubmit = async (e) => {
+      e.preventDefault();
+      const email = document.getElementById('auth-email').value.trim();
+      const password = document.getElementById('auth-password').value;
+      showLoader(authMode === 'login' ? 'Signing in...' : 'Creating account...');
+
+      try {
+        if (authMode === 'login') {
+          await signInWithEmailAndPassword(auth, email, password);
+        } else {
+          await createUserWithEmailAndPassword(auth, email, password);
+        }
+      } catch (err) {
+        hideLoader();
+        showToast(err.message, 'error');
+      }
+    };
+
+    window.logoutUser = async () => {
+      isPinVerified = false;
+      await signOut(auth);
+      closeSettingsModal();
+    };
+
+    onAuthStateChanged(auth, async (user) => {
+      if (user) {
+        currentUser = user;
+        document.getElementById('auth-screen').classList.add('hidden');
+        document.getElementById('user-email-badge').textContent = user.email;
+        await loadUserSecurityAndData();
+      } else {
+        currentUser = null;
+        document.getElementById('app-screen').classList.add('hidden');
+        document.getElementById('pin-screen').classList.add('hidden');
+        document.getElementById('auth-screen').classList.remove('hidden');
+        hideLoader();
+      }
+    });
+
+    async function loadUserSecurityAndData() {
+      showLoader("Syncing your vault & folders...");
+      try {
+        const userDocRef = doc(db, "user_settings", currentUser.uid);
+        const userSnap = await getDoc(userDocRef);
+        userPin = userSnap.exists() ? userSnap.data().pin || null : null;
+
+        updatePinBadge();
+
+        if (userPin && !isPinVerified) {
+          hideLoader();
+          document.getElementById('pin-screen').classList.remove('hidden');
+          return;
+        }
+
+        document.getElementById('pin-screen').classList.add('hidden');
+        document.getElementById('app-screen').classList.remove('hidden');
+        await fetchAllData();
+      } catch (err) {
+        console.error(err);
+        showToast("Error connecting to Firestore.", "error");
+      } finally {
+        hideLoader();
+      }
+    }
+
+    window.verifyPinCode = () => {
+      const entered = document.getElementById('pin-verify-input').value.trim();
+      if (entered === userPin) {
+        isPinVerified = true;
+        document.getElementById('pin-verify-input').value = '';
+        loadUserSecurityAndData();
+      } else {
+        showToast("Incorrect PIN code!", "error");
+      }
+    };
+
+    async function fetchAllData() {
+      const fQuery = query(collection(db, "folders"), where("uid", "==", currentUser.uid));
+      const fSnap = await getDocs(fQuery);
+      foldersList = fSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+      foldersList.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+      const mQuery = query(collection(db, "media"), where("uid", "==", currentUser.uid));
+      const mSnap = await getDocs(mQuery);
+      mediaList = mSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+      mediaList.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+      updateStorageBar();
+      renderFolders();
+      renderFavorites();
+      if (activeFolderId) renderFolderMedia();
+    }
+
+    function updateStorageBar() {
+      const count = mediaList.length;
+      const max = 2000;
+      const percent = Math.min((count / max) * 100, 100);
+      document.getElementById('storage-count-text').textContent = count;
+      document.getElementById('storage-progress-bar').style.width = `${percent}%`;
+      document.getElementById('folders-badge').textContent = foldersList.length;
+      document.getElementById('favorites-badge').textContent = mediaList.filter(m => m.isFavorite).length;
+    }
+
+    window.switchDashboardTab = (tab) => {
+      const fBtn = document.getElementById('nav-folders-btn');
+      const favBtn = document.getElementById('nav-favorites-btn');
+      const fContent = document.getElementById('folders-tab-content');
+      const favContent = document.getElementById('favorites-tab-content');
+
+      if (tab === 'folders') {
+        fBtn.className = "flex-1 sm:flex-none px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-white dark:bg-slate-700 shadow-sm transition flex items-center justify-center gap-2";
+        favBtn.className = "flex-1 sm:flex-none px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-slate-600 dark:text-slate-400 transition flex items-center justify-center gap-2";
+        fContent.classList.remove('hidden');
+        favContent.classList.add('hidden');
+      } else {
+        favBtn.className = "flex-1 sm:flex-none px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-white dark:bg-slate-700 shadow-sm transition flex items-center justify-center gap-2";
+        fBtn.className = "flex-1 sm:flex-none px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-slate-600 dark:text-slate-400 transition flex items-center justify-center gap-2";
+        favContent.classList.remove('hidden');
+        fContent.classList.add('hidden');
+        renderFavorites();
+      }
+    };
+
+    function renderColorPicker() {
+      const grid = document.getElementById('color-picker-grid');
+      grid.innerHTML = FOLDER_COLORS.map(color => `
+        <button type="button" onclick="selectColor('${color}')" style="background-color: ${color}" 
+          class="color-dot w-8 h-8 rounded-full transition transform hover:scale-110 active:scale-95 flex items-center justify-center text-white text-xs ${selectedFolderColor === color ? 'ring-2 ring-offset-2 ring-slate-900 dark:ring-white scale-110' : ''}">
+          ${selectedFolderColor === color ? '<i class="fa-solid fa-check"></i>' : ''}
+        </button>
+      `).join('');
+    }
+
+    window.selectColor = (color) => {
+      selectedFolderColor = color;
+      renderColorPicker();
+    };
+
+    window.openFolderModal = (folderId = null) => {
+      const modal = document.getElementById('folder-modal');
+      const title = document.getElementById('folder-modal-title');
+      const idInput = document.getElementById('edit-folder-id');
+      const nameInput = document.getElementById('folder-name-input');
+
+      if (folderId) {
+        const folder = foldersList.find(f => f.id === folderId);
+        if (folder) {
+          title.textContent = i18n[currentLang].edit_folder;
+          idInput.value = folder.id;
+          nameInput.value = folder.name;
+          selectedFolderColor = folder.color || FOLDER_COLORS[0];
+        }
+      } else {
+        title.textContent = i18n[currentLang].create_folder;
+        idInput.value = '';
+        nameInput.value = '';
+        selectedFolderColor = FOLDER_COLORS[0];
+      }
+      renderColorPicker();
+      modal.classList.remove('hidden');
+    };
+
+    window.closeFolderModal = () => {
+      document.getElementById('folder-modal').classList.add('hidden');
+    };
+
+    window.saveFolder = async (e) => {
+      e.preventDefault();
+      const id = document.getElementById('edit-folder-id').value;
+      const name = document.getElementById('folder-name-input').value.trim();
+      if (!name) return;
+
+      closeFolderModal();
+      showLoader(id ? "Updating folder..." : "Creating folder...");
+
+      try {
+        if (id) {
+          await updateDoc(doc(db, "folders", id), { name, color: selectedFolderColor });
+          showToast("Folder updated!");
+        } else {
+          await addDoc(collection(db, "folders"), {
+            uid: currentUser.uid,
+            name,
+            color: selectedFolderColor,
+            createdAt: Date.now()
+          });
+          showToast("Folder created!");
+        }
+        await fetchAllData();
+      } catch (err) {
+        showToast(err.message, "error");
+      } finally {
+        hideLoader();
+      }
+    };
+
+    window.deleteFolder = async (e, folderId) => {
+      e.stopPropagation();
+      if (!confirm("Delete this folder and all files inside it?")) return;
+
+      showLoader("Deleting folder...");
+      try {
+        const folderMedia = mediaList.filter(m => m.folderId === folderId);
+        for (const item of folderMedia) {
+          if (item.storagePath) {
+            try { await deleteObject(ref(storage, item.storagePath)); } catch (_) {}
+          }
+          await deleteDoc(doc(db, "media", item.id));
+        }
+        await deleteDoc(doc(db, "folders", folderId));
+        showToast("Folder deleted");
+        await fetchAllData();
+      } catch (err) {
+        showToast(err.message, "error");
+      } finally {
+        hideLoader();
+      }
+    };
+
+    window.setFolderLayout = (layout) => {
+      folderLayout = layout;
+      const grid = document.getElementById('folders-grid');
+      const gBtn = document.getElementById('layout-grid-btn');
+      const lBtn = document.getElementById('layout-list-btn');
+
+      if (layout === 'grid') {
+        grid.className = "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4";
+        gBtn.className = "w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-indigo-50 dark:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 flex items-center justify-center transition";
+        lBtn.className = "w-8 h-8 sm:w-9 sm:h-9 rounded-lg text-slate-400 hover:text-slate-600 flex items-center justify-center transition";
+      } else {
+        grid.className = "flex flex-col gap-3";
+        lBtn.className = "w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-indigo-50 dark:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 flex items-center justify-center transition";
+        gBtn.className = "w-8 h-8 sm:w-9 sm:h-9 rounded-lg text-slate-400 hover:text-slate-600 flex items-center justify-center transition";
+      }
+      renderFolders();
+    };
+
+    window.renderFolders = () => {
+      const search = document.getElementById('folder-search-input').value.toLowerCase();
+      const filtered = foldersList.filter(f => f.name.toLowerCase().includes(search));
+      const container = document.getElementById('folders-grid');
+      const emptyState = document.getElementById('empty-folders-state');
+
+      if (filtered.length === 0) {
+        container.innerHTML = '';
+        emptyState.classList.remove('hidden');
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+      container.innerHTML = filtered.map(folder => {
+        const count = mediaList.filter(m => m.folderId === folder.id).length;
+
+        return `
+          <div onclick="openFolder('${folder.id}')" class="folder-card cursor-pointer bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm hover:shadow-md flex items-center justify-between group">
+            <div class="flex items-center gap-3.5 min-w-0">
+              <div style="background-color: ${folder.color}" class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl flex items-center justify-center text-white text-lg sm:text-xl shadow-md shrink-0">
+                <i class="fa-solid fa-folder"></i>
+              </div>
+              <div class="min-w-0">
+                <h4 class="font-bold text-sm sm:text-base truncate group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition">${escapeHtml(folder.name)}</h4>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">${count} ${i18n[currentLang].files_count}</p>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-1 shrink-0">
+              <button onclick="event.stopPropagation(); openFolderModal('${folder.id}')" title="Edit Folder" class="w-8 h-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-indigo-600 flex items-center justify-center transition">
+                <i class="fa-solid fa-pen text-xs"></i>
+              </button>
+              <button onclick="deleteFolder(event, '${folder.id}')" title="Delete Folder" class="w-8 h-8 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-500/10 text-slate-400 hover:text-rose-600 flex items-center justify-center transition">
+                <i class="fa-solid fa-trash text-xs"></i>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    };
+
+    window.openFolder = (folderId) => {
+      activeFolderId = folderId;
+      const folder = foldersList.find(f => f.id === folderId);
+      if (!folder) return;
+
+      document.getElementById('dashboard-view').classList.add('hidden');
+      document.getElementById('folder-detail-view').classList.remove('hidden');
+
+      document.getElementById('active-folder-title').textContent = folder.name;
+      const iconBox = document.getElementById('active-folder-icon');
+      iconBox.style.backgroundColor = folder.color;
+
+      renderFolderMedia();
+    };
+
+    window.goHome = () => {
+      activeFolderId = null;
+      document.getElementById('folder-detail-view').classList.add('hidden');
+      document.getElementById('dashboard-view').classList.remove('hidden');
+      renderFolders();
+      renderFavorites();
+    };
+
+    window.setMediaFilter = (filter) => {
+      mediaFilter = filter;
+      ['all', 'video', 'audio'].forEach(f => {
+        const btn = document.getElementById(`filter-${f}`);
+        btn.className = f === filter 
+          ? "flex-1 sm:flex-none px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white transition text-center"
+          : "flex-1 sm:flex-none px-3 py-1.5 rounded-lg text-xs font-bold text-slate-500 dark:text-slate-400 transition text-center";
+      });
+      renderFolderMedia();
+    };
+
+    window.handleFileUpload = async (e) => {
+      const files = Array.from(e.target.files);
+      e.target.value = '';
+      if (!files.length) return;
+
+      if (mediaList.length + files.length > 2000) {
+        showToast("Maximum capacity of 2000 files reached!", "error");
+        return;
+      }
+
+      const progressCard = document.getElementById('upload-progress-card');
+      const statusLabel = document.getElementById('upload-status-label');
+      const percentLabel = document.getElementById('upload-percent-label');
+      const progressFill = document.getElementById('upload-progress-fill');
+
+      for (const file of files) {
+        if (file.type.startsWith('image/') || (!file.type.startsWith('video/') && !file.type.startsWith('audio/'))) {
+          showToast(`Blocked "${file.name}": Only Video & Audio allowed!`, "error");
+          continue;
+        }
+
+        const mediaType = file.type.startsWith('video/') ? 'video' : 'audio';
+        const storagePath = `users/${currentUser.uid}/${Date.now()}_${file.name}`;
+        const storageRef = ref(storage, storagePath);
+
+        progressCard.classList.remove('hidden');
+        statusLabel.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Uploading: ${escapeHtml(file.name)}`;
+
+        await new Promise((resolve) => {
+          const uploadTask = uploadBytesResumable(storageRef, file);
+          uploadTask.on('state_changed',
+            (snapshot) => {
+              const pct = Math.round((snapshot.bytesTransferred / snapshot.totalBytes) * 100);
+              percentLabel.textContent = `${pct}%`;
+              progressFill.style.width = `${pct}%`;
+            },
+            (error) => {
+              showToast(`Upload failed: ${error.message}`, "error");
+              resolve();
+            },
+            async () => {
+              const url = await getDownloadURL(uploadTask.snapshot.ref);
+              await addDoc(collection(db, "media"), {
+                uid: currentUser.uid,
+                folderId: activeFolderId,
+                name: file.name,
+                type: mediaType,
+                url,
+                storagePath,
+                isFavorite: false,
+                createdAt: Date.now()
+              });
+              showToast(`Uploaded "${file.name}"`);
+              resolve();
+            }
+          );
+        });
+      }
+
+      progressCard.classList.add('hidden');
+      await fetchAllData();
+    };
+
+    function createMediaCardHtml(item, showFolderBadge = false) {
+      const folder = foldersList.find(f => f.id === item.folderId);
+      const starClass = item.isFavorite ? 'fa-solid fa-star text-amber-400' : 'fa-regular fa-star text-slate-400';
+
+      const playerHtml = item.type === 'video'
+        ? `<video controls preload="metadata" class="w-full h-44 sm:h-48 object-cover rounded-xl bg-black"><source src="${item.url}"></video>`
+        : `<div class="w-full h-20 sm:h-24 rounded-xl bg-gradient-to-r from-indigo-500/10 to-purple-500/10 border border-indigo-500/20 flex flex-col items-center justify-center px-3">
+             <audio controls class="w-full h-10"><source src="${item.url}"></audio>
+           </div>`;
+
+      return `
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 sm:p-4 shadow-sm flex flex-col justify-between gap-3">
+          ${playerHtml}
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase ${item.type === 'video' ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300' : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300'}">
+                  ${item.type}
+                </span>
+                ${showFolderBadge && folder ? `<span class="text-[11px] font-semibold text-slate-400 truncate"><i class="fa-solid fa-folder mr-1" style="color:${folder.color}"></i>${escapeHtml(folder.name)}</span>` : ''}
+              </div>
+              <h5 class="font-bold text-xs sm:text-sm truncate mt-1" title="${escapeHtml(item.name)}">${escapeHtml(item.name)}</h5>
+            </div>
+
+            <div class="flex items-center gap-1 shrink-0">
+              <button onclick="toggleFavorite('${item.id}', ${!item.isFavorite})" title="Favorite" class="w-8 h-8 rounded-lg hover:bg-amber-50 dark:hover:bg-amber-500/10 flex items-center justify-center transition">
+                <i class="${starClass}"></i>
+              </button>
+              <button onclick="openRenameModal('${item.id}', '${encodeURIComponent(item.name)}')" title="Rename" class="w-8 h-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-indigo-500 flex items-center justify-center transition">
+                <i class="fa-solid fa-pen text-xs"></i>
+              </button>
+              <a href="${item.url}" download="${escapeHtml(item.name)}" target="_blank" title="Download" class="w-8 h-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-emerald-500 flex items-center justify-center transition">
+                <i class="fa-solid fa-download text-xs"></i>
+              </a>
+              <button onclick="deleteMediaItem('${item.id}')" title="Delete" class="w-8 h-8 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-500/10 text-slate-400 hover:text-rose-500 flex items-center justify-center transition">
+                <i class="fa-solid fa-trash text-xs"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    window.renderFolderMedia = () => {
+      const search = document.getElementById('media-search-input').value.toLowerCase();
+      let items = mediaList.filter(m => m.folderId === activeFolderId);
+      document.getElementById('active-folder-count').textContent = `${items.length} ${i18n[currentLang].files_count}`;
+
+      if (mediaFilter !== 'all') {
+        items = items.filter(m => m.type === mediaFilter);
+      }
+      if (search) {
+        items = items.filter(m => m.name.toLowerCase().includes(search));
+      }
+
+      const grid = document.getElementById('media-grid');
+      const empty = document.getElementById('empty-media-state');
+
+      if (items.length === 0) {
+        grid.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+
+      empty.classList.add('hidden');
+      grid.innerHTML = items.map(item => createMediaCardHtml(item, false)).join('');
+    };
+
+    window.renderFavorites = () => {
+      const favs = mediaList.filter(m => m.isFavorite);
+      const grid = document.getElementById('favorites-grid');
+      const empty = document.getElementById('empty-favorites-state');
+
+      if (favs.length === 0) {
+        grid.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+
+      empty.classList.add('hidden');
+      grid.innerHTML = favs.map(item => createMediaCardHtml(item, true)).join('');
+    };
+
+    window.toggleFavorite = async (mediaId, newState) => {
+      try {
+        await updateDoc(doc(db, "media", mediaId), { isFavorite: newState });
+        const item = mediaList.find(m => m.id === mediaId);
+        if (item) item.isFavorite = newState;
+        updateStorageBar();
+        if (activeFolderId) renderFolderMedia();
+        renderFavorites();
+        showToast(newState ? "Added to Favorites" : "Removed from Favorites");
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    };
+
+    window.openRenameModal = (id, encodedName) => {
+      document.getElementById('rename-media-id').value = id;
+      document.getElementById('rename-media-input').value = decodeURIComponent(encodedName);
+      document.getElementById('rename-modal').classList.remove('hidden');
+    };
+
+    window.confirmRenameMedia = async () => {
+      const id = document.getElementById('rename-media-id').value;
+      const newName = document.getElementById('rename-media-input').value.trim();
+      if (!newName) return;
+
+      document.getElementById('rename-modal').classList.add('hidden');
+      showLoader("Renaming...");
+      try {
+        await updateDoc(doc(db, "media", id), { name: newName });
+        await fetchAllData();
+        showToast("File renamed!");
+      } catch (err) {
+        showToast(err.message, "error");
+      } finally {
+        hideLoader();
+      }
+    };
+
+    window.deleteMediaItem = async (mediaId) => {
+      if (!confirm("Delete this file permanently?")) return;
+      showLoader("Deleting file...");
+      try {
+        const item = mediaList.find(m => m.id === mediaId);
+        if (item && item.storagePath) {
+          try { await deleteObject(ref(storage, item.storagePath)); } catch (_) {}
+        }
+        await deleteDoc(doc(db, "media", mediaId));
+        await fetchAllData();
+        showToast("File deleted");
+      } catch (err) {
+        showToast(err.message, "error");
+      } finally {
+        hideLoader();
+      }
+    };
+
+    window.openSettingsModal = () => {
+      updatePinBadge();
+      document.getElementById('settings-modal').classList.remove('hidden');
+    };
+
+    window.closeSettingsModal = () => {
+      document.getElementById('settings-modal').classList.add('hidden');
+    };
+
+    function updatePinBadge() {
+      const badge = document.getElementById('pin-status-badge');
+      if (userPin) {
+        badge.textContent = "Active";
+        badge.className = "text-[11px] font-bold px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400";
+      } else {
+        badge.textContent = "Off";
+        badge.className = "text-[11px] font-bold px-2 py-0.5 rounded-md bg-slate-200 dark:bg-slate-700";
+      }
+    }
+
+    window.saveAccountPin = async () => {
+      const pinVal = document.getElementById('new-pin-input').value.trim();
+      if (!/^\d{4}$/.test(pinVal)) {
+        showToast("PIN must be exactly 4 digits!", "error");
+        return;
+      }
+      showLoader("Saving PIN...");
+      try {
+        await setDoc(doc(db, "user_settings", currentUser.uid), { pin: pinVal }, { merge: true });
+        userPin = pinVal;
+        isPinVerified = true;
+        document.getElementById('new-pin-input').value = '';
+        updatePinBadge();
+        showToast("Account PIN set successfully!");
+      } catch (err) {
+        showToast(err.message, "error");
+      } finally {
+        hideLoader();
+      }
+    };
+
+    window.removeAccountPin = async () => {
+      showLoader("Removing PIN...");
+      try {
+        await setDoc(doc(db, "user_settings", currentUser.uid), { pin: null }, { merge: true });
+        userPin = null;
+        updatePinBadge();
+        showToast("Account PIN removed");
+      } catch (err) {
+        showToast(err.message, "error");
+      } finally {
+        hideLoader();
+      }
+    };
+
+    // Change Password requiring Old Password Verification
+    window.changeUserPasswordWithOld = async () => {
+      const currentPass = document.getElementById('current-password-input').value;
+      const newPass = document.getElementById('new-password-input').value;
+
+      if (!currentPass) {
+        showToast("Please enter your current password!", "warning");
+        return;
+      }
+      if (newPass.length < 6) {
+        showToast("New password must be at least 6 characters", "error");
+        return;
+      }
+
+      showLoader("Verifying & updating password...");
+      try {
+        const credential = EmailAuthProvider.credential(currentUser.email, currentPass);
+        await reauthenticateWithCredential(currentUser, credential);
+
+        await updatePassword(currentUser, newPass);
+        document.getElementById('current-password-input').value = '';
+        document.getElementById('new-password-input').value = '';
+        showToast("Password updated successfully!");
+      } catch (err) {
+        showToast("Incorrect current password or error: " + err.message, "error");
+      } finally {
+        hideLoader();
+      }
+    };
+
+    window.resetAppWithPassword = async () => {
+      const password = document.getElementById('reset-confirm-password').value;
+      if (!password) {
+        showToast("Please enter your account password to reset!", "warning");
+        return;
+      }
+
+      showLoader("Verifying password & wiping all data...");
+      try {
+        const credential = EmailAuthProvider.credential(currentUser.email, password);
+        await reauthenticateWithCredential(currentUser, credential);
+
+        for (const item of mediaList) {
+          if (item.storagePath) {
+            try { await deleteObject(ref(storage, item.storagePath)); } catch (_) {}
+          }
+          await deleteDoc(doc(db, "media", item.id));
+        }
+
+        for (const folder of foldersList) {
+          await deleteDoc(doc(db, "folders", folder.id));
+        }
+
+        document.getElementById('reset-confirm-password').value = '';
+        closeSettingsModal();
+        goHome();
+        await fetchAllData();
+        showToast("App has been completely reset!");
+      } catch (err) {
+        showToast("Wrong password or verification failed!", "error");
+      } finally {
+        hideLoader();
+      }
+    };
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    initAppearance();
+  </script>
+</body>
+</html>
